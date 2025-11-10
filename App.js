@@ -9,27 +9,29 @@ import {
 } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
+import * as MediaLibrary from 'expo-media-library';
 
 export default function CameraGalleryApp() {
   const [permission, requestPermission] = useCameraPermissions();
-  const [hasGalleryPermission, setHasGalleryPermission] = useState(null);
+  const [hasMediaPermission, setHasMediaPermission] = useState(null);
   const [facing, setFacing] = useState('back');
   const [capturedImage, setCapturedImage] = useState(null);
   const [showCamera, setShowCamera] = useState(false);
   const cameraRef = useRef(null);
 
   useEffect(() => {
-    requestGalleryPermission();
+    requestPermissions(); 
   }, []);
 
-  const requestGalleryPermission = async () => {
-    const galleryStatus = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    setHasGalleryPermission(galleryStatus.status === 'granted');
+  const requestPermissions = async () => {
+    
+    const mediaLibraryStatus = await MediaLibrary.requestPermissionsAsync();
+    setHasMediaPermission(mediaLibraryStatus.status === 'granted');
 
-    if (galleryStatus.status !== 'granted') {
+    if (mediaLibraryStatus.status !== 'granted') {
       Alert.alert(
         'Permiso denegado',
-        'Se necesita acceso a la galería para usar esta función'
+        'Se necesita acceso a la galería para guardar fotos y seleccionarlas.'
       );
     }
   };
@@ -42,6 +44,21 @@ export default function CameraGalleryApp() {
         });
         setCapturedImage(photo.uri);
         setShowCamera(false);
+
+        
+        if (hasMediaPermission) {
+          try {
+            await MediaLibrary.createAssetAsync(photo.uri);
+            Alert.alert('¡Foto guardada!', 'La foto se ha guardado en tu galería.');
+          } catch (saveError) {
+            Alert.alert('Error', 'No se pudo guardar la foto en la galería.');
+            console.log('Error saving to media library:', saveError);
+          }
+        } else {
+          Alert.alert('Permiso denegado', 'No se puede guardar la foto sin permisos de galería.');
+        }
+      
+
       } catch (error) {
         Alert.alert('Error', 'No se pudo tomar la foto');
         console.log(error);
@@ -50,7 +67,8 @@ export default function CameraGalleryApp() {
   };
 
   const pickImageFromGallery = async () => {
-    if (!hasGalleryPermission) {
+    
+    if (!hasMediaPermission) {
       Alert.alert('Error', 'No tienes permiso para acceder a la galería');
       return;
     }
